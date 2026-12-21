@@ -16,6 +16,7 @@ import { escapeHtml, escapeAttr } from "./escape";
 import { BUG_REPORT_TERMS_VERSION } from "./bug_reports";
 import { FONT_LINKS, rootTokensCss, LEGACY_LEGAL_ALIASES } from "./ui_tokens";
 import { FAVICON_LINK_HTML, canonicalLinkHtml } from "./seo";
+import { OPERATOR_NAME, OPERATOR_URL } from "./ui_landing";
 
 /** The legal pages every one of them links to, in this order. */
 const LEGAL_PAGES: ReadonlyArray<{ path: string; label: string }> = [
@@ -165,7 +166,7 @@ ${mainHtml}
 
   <footer>
     <nav class="legal-links" aria-label="Legal documents">${links}</nav>
-    &copy; 2026 Lab Kiosk OS • <a href="/">Return to Platform Home</a>
+    &copy; 2026 Lab Kiosk OS by <a href="${OPERATOR_URL}">${OPERATOR_NAME}</a> • <a href="/">Return to Platform Home</a>
   </footer>
 </body>
 </html>`;
