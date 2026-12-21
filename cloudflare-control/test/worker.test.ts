@@ -2588,6 +2588,15 @@ describe("Multi-Tenant Lab Kiosk SaaS Platform", () => {
       assert.ok(html.includes('<li><a href="/about">About Us</a></li>') && html.includes(">Contact Us &rarr;</a>"), `${page}: the footer links About Us and Contact Us`);
       assert.ok(!html.includes('href="/#contact"') && !html.includes("contact-modal"), `${page}: no contact dialog`);
     }
+    // Every public page credits the operator with a followed link to its website.
+    for (const page of ["/", "/features", "/pricing", "/docs", "/about", "/privacy", "/terms"]) {
+      const html = await (await call(page)).text();
+      assert.ok(html.includes('Lab Kiosk OS by <a href="https://www.akbhoi.com/">Akbhoi Innovations</a>'), `${page}: the footer links the operator's website`);
+    }
+    const aboutHtml = await (await call("/about")).text();
+    assert.ok(aboutHtml.includes('built and operated by <a href="https://www.akbhoi.com/"><strong>Akbhoi Innovations</strong></a>'), "About names the operator with a link");
+    const homeHtml = await (await call("/")).text();
+    assert.ok(homeHtml.includes('"parentOrganization":{"@type":"Organization","name":"Akbhoi Innovations","url":"https://www.akbhoi.com/"}'), "the structured data names the operator");
     // Home is the marked tab on the home page only.
     assert.match(await (await call("/")).text(), /<a href="\/" class="active">Home<\/a>/);
     assert.match(await (await call("/pricing")).text(), /<a href="\/">Home<\/a>/);

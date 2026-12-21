@@ -38,6 +38,10 @@ import { HardwareModel, PUBLIC_MODEL_MIN_ORGANIZATIONS } from "./hardware";
 /** The public source repository, linked from the navigation and the footer. */
 const SOURCE_REPOSITORY_URL = "https://github.com/akbhoi/labkiosk";
 
+/** The company that builds and runs Lab Kiosk, linked from the footer, the About page and the structured data. */
+export const OPERATOR_NAME = "Akbhoi Innovations";
+export const OPERATOR_URL = "https://www.akbhoi.com/";
+
 const PAGE_TITLE = "Lab Kiosk OS - Secure Browser Workstations for Any Organization";
 const PAGE_DESCRIPTION =
   "Turn any computer into a secure browser workstation. Central management for companies, public services, libraries and schools: 100% RAM overlay, one-click screen lock, allowlist-only browsing, zero SSD wear, on Cloudflare's edge.";
@@ -62,7 +66,8 @@ function landingSeoHeadHtml(canonicalUrl: string, contactEmail: string, nonce: s
         url: `${origin}/`,
         logo: `${origin}${FAVICON_PATH}`,
         email: contactEmail,
-        sameAs: [SOURCE_REPOSITORY_URL]
+        sameAs: [SOURCE_REPOSITORY_URL],
+        parentOrganization: { "@type": "Organization", name: OPERATOR_NAME, url: OPERATOR_URL }
       },
       {
         "@type": "WebSite",
@@ -639,7 +644,7 @@ ${FONT_LINKS}
     </div>
 
     <div class="footer-bottom">
-      <div>&copy; 2026 Lab Kiosk OS • Free on ${PRICING.freeWorkstations} workstations • ${PRICING.trialDays}-day free trial • Free for verified education institutions • <a href="/pricing">Plans &amp; pricing</a></div>
+      <div>&copy; 2026 Lab Kiosk OS by <a href="${OPERATOR_URL}">${OPERATOR_NAME}</a> • Free on ${PRICING.freeWorkstations} workstations • ${PRICING.trialDays}-day free trial • Free for verified education institutions • <a href="/pricing">Plans &amp; pricing</a></div>
       <div style="display: flex; gap: 16px; flex-wrap: wrap;">
         <a href="/login">Sign In</a>
         <a href="/register">Register Organization</a>
@@ -3674,7 +3679,7 @@ function aboutMainHtml(contactEmail: string): string {
         <p>Shared computers are usually full desktop installations. Anyone can change their settings, install things, leave files and signed-in accounts behind, and wear out the disk. Fixing that is often done with per-seat commercial kiosk software, or by hand, one machine at a time. Lab Kiosk takes a different approach: every start is a clean start, browsing is limited to an allowlist, and the whole fleet is managed from a browser. Because the system is light, it also gives older computers a useful second life; the <a href="/specs">hardware page</a> lists what it needs.</p>
 
         <h2>Who runs it</h2>
-        <p>Lab Kiosk is built and operated by <strong>Akbhoi Innovations</strong>, which is the party named in our <a href="/terms">Terms of Service</a>, <a href="/privacy">Privacy Policy</a> and <a href="/dpa">Data Processing Agreement</a>. The work happens in the open: the source of the operating system and the control plane is on <a href="${SOURCE_REPOSITORY_URL}" target="_blank" rel="noopener">GitHub</a>, where anyone can read it, follow changes and report problems. The project is developed together with AI coding assistants, as the repository's README explains; changes go through the automated tests before they are released.</p>
+        <p>Lab Kiosk is built and operated by <a href="${OPERATOR_URL}"><strong>${OPERATOR_NAME}</strong></a>, which is the party named in our <a href="/terms">Terms of Service</a>, <a href="/privacy">Privacy Policy</a> and <a href="/dpa">Data Processing Agreement</a>. The work happens in the open: the source of the operating system and the control plane is on <a href="${SOURCE_REPOSITORY_URL}" target="_blank" rel="noopener">GitHub</a>, where anyone can read it, follow changes and report problems. The project is developed together with AI coding assistants, as the repository's README explains; changes go through the automated tests before they are released.</p>
 
         <h2>What we publish</h2>
         <ul>
