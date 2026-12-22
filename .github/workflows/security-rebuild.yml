@@ -1,6 +1,6 @@
-name: "Release: daily security rebuild"
+name: "Release: weekly security rebuild"
 
-# Over-the-air updates, phase 4 (docs/OTA_UPDATES.md section 7). Every day,
+# Over-the-air updates, phase 4 (docs/OTA_UPDATES.md section 7). Every Sunday,
 # for every release line that updates over the air, whose major release the
 # platform has not put at end of life and that no newer line of its major
 # classified stable supersedes (the controller's GET /api/release-support:
@@ -38,8 +38,9 @@ name: "Release: daily security rebuild"
 
 on:
   schedule:
-    # 00:30 UTC is 06:00 in Asia/Kolkata, before the working day.
-    - cron: "30 0 * * *"
+    # Sundays at 00:30 UTC, 06:00 in Asia/Kolkata. A fix Debian publishes in
+    # the week waits for Sunday; run this by hand to ship one at once.
+    - cron: "30 0 * * 0"
   workflow_dispatch:
     inputs:
       line:

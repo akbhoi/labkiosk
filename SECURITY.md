@@ -109,7 +109,7 @@ Instead, please submit your findings privately via GitHub Security Advisories:
     (Trixie), in regular security support until 9 August 2028 and in Debian LTS until 30 June 2030.
     Releases up to 4.x are built on Debian 12 (Bookworm), whose regular security support ended on
     12 July 2026; Debian LTS maintains it until 30 June 2028, covering most but not every package
-    (<https://www.debian.org/News/2026/20260712.en.html>). The daily security rebuild checks each
+    (<https://www.debian.org/News/2026/20260712.en.html>). The weekly security rebuild checks each
     line against its own base's archive: `bookworm-security` (which LTS publishes to) up to 4.x,
     `trixie-security` from 5.0. Binding the data partition's TPM key to more than PCR 7, through
     systemd's `pcrlock` policies (which keep Debian's signed shim, GRUB and kernel, and so Secure

@@ -1,6 +1,6 @@
 # Over-the-Air Updates — Research
 
-**Status:** phases 1–5 (§9) implemented: the image-store installer, the §5.1 and §5.2 changes, GRUB's one-try boot and `labkiosk-boot-ok` (phase 1); the signed manifest and `labkiosk-update` (phase 2); the control plane, console approval and update curtain (phase 3, §5.10); the daily security rebuild and security releases at the next boot (phase 4, §5.11); sharing a release on the local network (phase 5, §5.12), not yet timed on a real site. **Scope:** delivering new Lab Kiosk releases to installed
+**Status:** phases 1–5 (§9) implemented: the image-store installer, the §5.1 and §5.2 changes, GRUB's one-try boot and `labkiosk-boot-ok` (phase 1); the signed manifest and `labkiosk-update` (phase 2); the control plane, console approval and update curtain (phase 3, §5.10); the weekly security rebuild and security releases at the next boot (phase 4, §5.11); sharing a release on the local network (phase 5, §5.12), not yet timed on a real site. **Scope:** delivering new Lab Kiosk releases to installed
 workstations without re-flashing the ISO. Written against `dev` at v2.5.0.
 
 ---
@@ -531,7 +531,7 @@ Phase 4 is §5.11 and phase 5 is §5.12.
 
 ### 5.11 What phase 4 built
 
-**The security rebuild** (`.github/workflows/security-rebuild.yml`, §7). Every day at 06:00 IST,
+**The security rebuild** (`.github/workflows/security-rebuild.yml`, §7). Every Sunday at 06:00 IST,
 and by hand (one line, `force`, `dry_run`):
 
 1. From the controller (`GET /api/release-support`, Bearer `RELEASE_NOTES_TOKEN`), which major

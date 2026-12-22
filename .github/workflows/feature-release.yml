@@ -1,0 +1,134 @@
+name: "Release: monthly feature release"
+
+# On the first Monday of every month, release main as the next feature
+# release (the next minor, such as 5.0.0 -> 5.1.0), but only when something
+# the image is built from changed on main since the last one: otherwise the
+# release would be the newest security rebuild under a new number. Dependency
+# updates count only once their Dependabot pull requests are merged.
+#
+# The decisions -- whether to release, the version -- are
+# distro-builder/tools/feature-release.py, tested in
+# distro-builder/tests/test_feature_release.py. This run commits the version
+# bump to main (security-rebuild.py's `bump`, the four files that carry it),
+# pushes the tag, and starts build-iso.yml on that tag, which builds, boot-tests,
+# signs and publishes it as every tagged release.
+#
+# A tag pushed with GITHUB_TOKEN starts no workflow, so build-iso.yml is
+# started by workflow_dispatch on the tag instead, which GITHUB_TOKEN may do.
+#
+# A feature release reaches no workstation by itself: a super admin classifies
+# it Beta or Stable under Releases. A month with a raised major on main (such as
+# 6.0.0, set by hand) releases that version as it is.
+
+on:
+  schedule:
+    # Every Monday at 00:30 UTC, 06:00 in Asia/Kolkata; the first step lets only
+    # the first Monday of the month through.
+    - cron: "30 0 * * 1"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Release even when nothing the image is built from changed since the last feature release"
+        type: boolean
+        default: false
+      dry_run:
+        description: "Only say what would be released: commit, tag and build nothing"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: feature-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Release main
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - name: Only on the first Monday of the month
+        id: day
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          day="$(TZ=Asia/Kolkata date +%-d)"
+          if [ "$EVENT" = "schedule" ] && [ "$day" -gt 7 ]; then
+            echo "Day $day of the month in Asia/Kolkata: not the first Monday, nothing to do."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout main
+        if: steps.day.outputs.run == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Decide whether to release, and as which version
+        if: steps.day.outputs.run == 'true'
+        id: plan
+        env:
+          FORCE: ${{ inputs.force }}
+        run: |
+          set -euo pipefail
+          args=(plan --repo .)
+          if [ "${FORCE:-false}" = "true" ]; then args+=(--force); fi
+          plan="$(python3 distro-builder/tools/feature-release.py "${args[@]}")"
+          echo "$plan" | jq .
+          {
+            echo "### Feature release"
+            jq -r '.reason' <<< "$plan"
+            if [ "$(jq -r .release <<< "$plan")" = "true" ]; then
+              jq -r '"main is released as v\(.version)."' <<< "$plan"
+            else
+              echo "Nothing is released this month."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          for key in release base version bump; do
+            echo "$key=$(jq -r ".$key" <<< "$plan")" >> "$GITHUB_OUTPUT"
+          done
+
+      - name: Commit v${{ steps.plan.outputs.version }} to main
+        if: steps.plan.outputs.release == 'true' && steps.plan.outputs.bump == 'true' && !inputs.dry_run
+        env:
+          BASE: ${{ steps.plan.outputs.base }}
+          VERSION: ${{ steps.plan.outputs.version }}
+          BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          python3 distro-builder/tools/security-rebuild.py bump --root . --from "$BASE" --to "$VERSION"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add --all
+          git commit --quiet --message "chore(release): v$VERSION"
+          git log -1 --stat
+          git push origin "HEAD:refs/heads/$BRANCH"
+
+      - name: Tag v${{ steps.plan.outputs.version }}
+        if: steps.plan.outputs.release == 'true' && !inputs.dry_run
+        env:
+          VERSION: ${{ steps.plan.outputs.version }}
+        run: |
+          set -euo pipefail
+          git tag "v$VERSION"
+          git push origin "refs/tags/v$VERSION"
+
+      - name: Build and publish v${{ steps.plan.outputs.version }}
+        if: steps.plan.outputs.release == 'true' && !inputs.dry_run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.plan.outputs.version }}
+        run: |
+          set -euo pipefail
+          gh workflow run build-iso.yml --repo "$GITHUB_REPOSITORY" --ref "v$VERSION"
+          echo "Started build-iso.yml on v$VERSION. Classify it Beta or Stable under Releases once it is published." >> "$GITHUB_STEP_SUMMARY"

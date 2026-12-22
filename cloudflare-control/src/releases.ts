@@ -672,7 +672,7 @@ export async function classifyRelease(
   return Number(res.meta?.changes ?? 0) > 0;
 }
 
-/** Every unrevoked feature release classified stable, oldest first, for the daily security rebuild. */
+/** Every unrevoked feature release classified stable, oldest first, for the weekly security rebuild. */
 export async function stableFeatureReleases(db: D1Database): Promise<string[]> {
   const res = await db
     .prepare("SELECT version FROM releases WHERE revoked_at IS NULL AND channel = 'stable' AND kind = 'feature'")

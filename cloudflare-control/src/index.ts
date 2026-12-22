@@ -891,7 +891,7 @@ async function releaseTokenRefusal(
 
 /**
  * GET /api/release-support: the support status each major release has now, for
- * the daily security rebuild (security-rebuild.yml), which rebuilds only lines
+ * the weekly security rebuild (security-rebuild.yml), which rebuilds only lines
  * of majors that are not at end of life, and of each major only the lines from
  * its newest stable one on. Bearer RELEASE_NOTES_TOKEN, as the sync below.
  * 200 {majors: [{major, status, endOfLifeAt}], stable: ["3.1.0", ...]}: one
