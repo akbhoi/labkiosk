@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-The steps of the daily security rebuild (docs/OTA_UPDATES.md section 7).
+The steps of the weekly security rebuild (docs/OTA_UPDATES.md section 7).
 
 security-rebuild.yml runs this from the default branch; everything that
 decides something is here, so it is tested (distro-builder/tests/

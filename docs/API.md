@@ -1123,7 +1123,7 @@ organization with workstations online reloads its offer.
 What each workstation is offered also depends on its major release. Support is set per major only
 (2 covers every 2.x). A major `security_only` offers its security releases to the workstations
 already on it and moves no other workstation onto it; `end_of_life` offers it nothing, security
-fixes included, and the daily security rebuild stops building it. `endOfLifeAt` (Unix seconds, or
+fixes included, and the weekly security rebuild stops building it. `endOfLifeAt` (Unix seconds, or
 `null`) ends the major by itself once it passes. A major with no `release_majors` row is offered to
 everyone; the first release of a major above every recorded one arrives **closed**. A workstation
 is moved above the major it runs only when that major is open to all or granted to its

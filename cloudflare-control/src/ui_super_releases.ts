@@ -48,7 +48,7 @@ export function renderReleasesPaneHtml(): string {
         </div>
         <div class="card">
           <h2 class="card-title">Security</h2>
-          <p class="card-sub">Each security rebuild of a release, with the Debian security fixes published since. A security release needs no classification: it is offered for download as soon as it is here, to every workstation on its line, which installs it at its next restart unless its organization approves security fixes. The daily rebuild covers each major's newest stable line and any newer one, so an older line stops receiving them once a newer line of its major is stable. Revoke one only if it must never be installed.</p>
+          <p class="card-sub">Each security rebuild of a release, with the Debian security fixes published since. A security release needs no classification: it is offered for download as soon as it is here, to every workstation on its line, which installs it at its next restart unless its organization approves security fixes. The weekly rebuild covers each major's newest stable line and any newer one, so an older line stops receiving them once a newer line of its major is stable. Revoke one only if it must never be installed.</p>
           <div class="table-container">
             <table>
               <thead>
@@ -71,7 +71,7 @@ export function renderReleasesPaneHtml(): string {
         </div>
         <div class="card">
           <h2 class="card-title">Support and end of life</h2>
-          <p class="card-sub">Support is set per major release and covers every release of it, such as 2.x. <strong>Security only</strong> keeps sending its security fixes to the workstations already on it and moves no other workstation onto it. <strong>End of life</strong> offers it nothing more, security fixes included, and the daily security rebuild stops building it; an end-of-life date does the same by itself once it has passed. Changing a major's status or date notifies every organization in its console, and can email every owner; as the date nears, reminders go out by themselves 60, 30 and 7 days before it and once it has passed. The download page lists the newest release of each major that is not at end of life, and names the ones that are.</p>
+          <p class="card-sub">Support is set per major release and covers every release of it, such as 2.x. <strong>Security only</strong> keeps sending its security fixes to the workstations already on it and moves no other workstation onto it. <strong>End of life</strong> offers it nothing more, security fixes included, and the weekly security rebuild stops building it; an end-of-life date does the same by itself once it has passed. Changing a major's status or date notifies every organization in its console, and can email every owner; as the date nears, reminders go out by themselves 60, 30 and 7 days before it and once it has passed. The download page lists the newest release of each major that is not at end of life, and names the ones that are.</p>
           <div class="table-container">
             <table>
               <thead>
@@ -276,7 +276,7 @@ export function renderReleasesScript(nonce: string): string {
             const messages = {
               supported: "Workstations are offered every release of " + label + " again.",
               security_only: "Workstations already on " + label + " keep receiving its security fixes. No other workstation is moved onto it.",
-              end_of_life: "No release of " + label + " is offered any more, security fixes included, and the daily security rebuild stops building it. Workstations on it are offered the newest supported release."
+              end_of_life: "No release of " + label + " is offered any more, security fixes included, and the weekly security rebuild stops building it. Workstations on it are offered the newest supported release."
             };
             const ok = await lkConfirm({
               title: (LINE_LABELS[next.status] || LINE_LABELS.supported)[0] + ": " + label + "?",
@@ -414,7 +414,7 @@ export function renderReleasesScript(nonce: string): string {
         function renderSecurity(releases) {
           securityRows.replaceChildren();
           if (!releases.length) {
-            securityRows.appendChild(placeholder("No security releases yet. The daily security rebuild uploads one when a release's packages have a Debian security fix."));
+            securityRows.appendChild(placeholder("No security releases yet. The weekly security rebuild uploads one when a release's packages have a Debian security fix."));
             return;
           }
           for (const r of releases) {

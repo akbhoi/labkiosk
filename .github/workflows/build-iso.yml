@@ -468,7 +468,7 @@ jobs:
               --passphrase-fd 0 --detach-sign --output "$release/manifest.json.sig" "$release/manifest.json"
             GNUPGHOME="$(mktemp -d)" gpgv "${keyrings[@]}" "$release/manifest.json.sig" "$release/manifest.json"
             ls -l "$release"
-            # The image's package list: the base the daily security rebuild
+            # The image's package list: the base the weekly security rebuild
             # compares with the archive, without downloading the ISO.
             # dpkg-status is amd64's, as before arm64.
             name=dpkg-status
