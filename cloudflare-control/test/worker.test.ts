@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { spawnSync } from "node:child_process";
 import worker from "../src/index";
 import * as workerModule from "../src/index";
 import {
@@ -142,6 +143,7 @@ import {
 import { rotateUncheckedEnrollmentKeys } from "../src/db";
 import { changeList, listReleaseNotes, plainHighlights, summarizeRelease, syncReleaseNotes } from "../src/release_notes";
 import { DOCS_NAV, DOCS_PAGES } from "../src/docs_content.generated";
+import { GUIDE_PAGES } from "../src/guides_content.generated";
 import { headingId, renderMarkdown } from "../src/markdown";
 import { renderPortalHtml } from "../src/ui_portal";
 import type { PortalSite, Tenant } from "../src/types";
@@ -2717,6 +2719,81 @@ describe("Multi-Tenant Lab Kiosk SaaS Platform", () => {
     assert.equal((await at("https://labkiosk.org/docs/quickstart/")).headers.get("Location"), "https://labkiosk.org/docs/quickstart");
     assert.equal((await at("https://labkiosk.org/docs/no-such-page")).status, 404);
     assert.equal((await at("https://greenwood.labkiosk.org/docs/quickstart")).headers.get("Location"), "https://labkiosk.org/docs/quickstart");
+  });
+
+  test("The guides are the guides folder, each with its author, dates and structured data", async () => {
+    // The generated module is the guides folder, file for file, and the build check agrees.
+    const guidesDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "guides");
+    const files = fs.readdirSync(guidesDir).filter((name) => name.endsWith(".md") && name !== "README.md").sort();
+    assert.deepEqual(GUIDE_PAGES.map((page) => page.file).sort(), files, "run `pnpm run guides` after adding or removing a guide");
+    assert.ok(GUIDE_PAGES.length >= 6);
+    const check = spawnSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "tools", "build-guides.mjs"), "--check"], { encoding: "utf8" });
+    assert.equal(check.status, 0, `src/guides_content.generated.ts matches guides/: ${check.stderr}`);
+    for (let i = 1; i < GUIDE_PAGES.length; i++) assert.ok(GUIDE_PAGES[i - 1].published >= GUIDE_PAGES[i].published, "newest first");
+
+    // The index lists every guide, newest first.
+    const index = await call("/guides");
+    assert.equal(index.status, 200);
+    const indexHtml = await index.text();
+    assert.ok(indexHtml.includes('<link rel="canonical" href="https://labkiosk.org/guides">'));
+    let last = -1;
+    for (const page of GUIDE_PAGES) {
+      const at = indexHtml.indexOf(`href="/guides/${page.slug}"`);
+      assert.ok(at > last, `${page.slug} is listed in order`);
+      last = at;
+    }
+
+    // Every guide is served with its byline, dates and Article data; every link inside leads somewhere.
+    const hrefs = new Set<string>();
+    const htmlAt = new Map<string, string>();
+    for (const page of GUIDE_PAGES) {
+      const at = `/guides/${page.slug}`;
+      const res = await call(at);
+      assert.equal(res.status, 200, at);
+      const html = await res.text();
+      htmlAt.set(at, html);
+      assert.ok(html.includes(`<link rel="canonical" href="https://labkiosk.org${at}">`), `${at} is canonical`);
+      assert.ok(html.includes('By <a href="https://www.akbhoi.com/" rel="author">Ashish Kumar Bhoi</a>'), `${at} names its author`);
+      assert.ok(html.includes('href="https://github.com/akbhoi"'), `${at} links the author's GitHub`);
+      assert.ok(html.includes(`<time datetime="${page.published}">`), `${at} says when it was published`);
+      assert.ok(html.includes(`guides/${page.file}</a> in the repository`), `${at} names its source`);
+      const data = html.match(/<script type="application\/ld\+json" nonce="[^"]+">(\{"@context":"https:\/\/schema.org","@type":"Article"[^<]*)<\/script>/);
+      assert.ok(data, `${at} carries Article structured data`);
+      const article = JSON.parse(data[1]);
+      assert.equal(article.headline, page.title);
+      assert.equal(article.datePublished, page.published);
+      assert.equal(article.author.name, "Ashish Kumar Bhoi");
+      assert.deepEqual(article.author.sameAs, ["https://github.com/akbhoi"]);
+      assert.equal(article.mainEntityOfPage, `https://labkiosk.org${at}`);
+      const body = html.slice(html.indexOf('<article class="docs-article docs-page guide-article">'), html.indexOf("</article>"));
+      assert.ok(!/<script|<img|<iframe|\son[a-z]+=|href="javascript:/i.test(body), `${at} renders no markup of its own`);
+      // Figures and promises nobody measured stay off the guides, as off every public page.
+      for (const claim of [/\$\s?\d/, /\d+\+? years|\d+ to \d+ years|\d+-year-old/, /within 24 hours|one working day/i, /Tested on|Verified Hardware|OptiPlex|ThinkCentre/, /end-to-end/i]) {
+        assert.ok(!claim.test(body), `${at} does not say ${claim}`);
+      }
+      for (const m of body.matchAll(/href="([^"]+)"/g)) hrefs.add(m[1].replace(/&amp;/g, "&"));
+    }
+    for (const href of hrefs) {
+      if (href.startsWith("https://") || href.startsWith("http://")) continue;
+      const [address, fragment] = href.split("#");
+      const res = await call(address);
+      assert.equal(res.status, 200, `${href} is served`);
+      if (fragment) assert.ok((htmlAt.get(address) ?? (await res.text())).includes(`id="${fragment}"`), `${href} lands on a heading`);
+    }
+    assert.ok([...hrefs].some((h) => h.startsWith("/docs/")) && [...hrefs].some((h) => h.startsWith("/guides/")), "guides link the docs and each other");
+
+    // Addresses: an unknown guide is not found, a slash is dropped, an organization's host sends them to the platform.
+    const at = (url: string) => worker.fetch(new Request(url, { headers: { Accept: "text/html" }, redirect: "manual" }), mockEnv);
+    const first = GUIDE_PAGES[0].slug;
+    assert.equal((await at("https://labkiosk.org/guides/no-such-guide")).status, 404);
+    assert.equal((await at(`https://labkiosk.org/guides/${first}/`)).headers.get("Location"), `https://labkiosk.org/guides/${first}`);
+    assert.equal((await at("https://labkiosk.org/guides/")).headers.get("Location"), "https://labkiosk.org/guides");
+    assert.equal((await at(`https://greenwood.labkiosk.org/guides/${first}`)).headers.get("Location"), `https://labkiosk.org/guides/${first}`);
+    assert.equal((await at("https://greenwood.labkiosk.org/guides")).headers.get("Location"), "https://labkiosk.org/guides");
+
+    // Every public page leads to them.
+    const home = await (await call("/")).text();
+    assert.ok(home.includes('<a href="/guides">Guides</a>') && home.includes('<a href="/guides" data-action="close-drawer">'));
   });
 
   test("Markdown is rendered with every character escaped", () => {
@@ -8719,6 +8796,8 @@ describe("Multi-Tenant Lab Kiosk SaaS Platform", () => {
       "https://www.labkiosk.org/download",
       "https://www.labkiosk.org/docs",
       ...DOCS_PAGES.filter((page) => page.slug).map((page) => `https://www.labkiosk.org/docs/${page.slug}`),
+      "https://www.labkiosk.org/guides",
+      ...GUIDE_PAGES.map((page) => `https://www.labkiosk.org/guides/${page.slug}`),
       "https://www.labkiosk.org/about",
       "https://www.labkiosk.org/contact",
       "https://www.labkiosk.org/privacy",
@@ -8800,6 +8879,9 @@ describe("Multi-Tenant Lab Kiosk SaaS Platform", () => {
       ["www.labkiosk.org", "/privacy"],
       ["www.labkiosk.org", "/terms"],
       ["www.labkiosk.org", "/status"],
+      // Not yet: the Privacy Policy names the pages that show ads, and the guides are not among them.
+      ["www.labkiosk.org", "/guides"],
+      ["www.labkiosk.org", `/guides/${GUIDE_PAGES[0].slug}`],
       ["www.labkiosk.org", "/?tenant=greenwood"],
       ["greenwood.labkiosk.org", "/"],
       ["greenwood.labkiosk.org", "/home"],

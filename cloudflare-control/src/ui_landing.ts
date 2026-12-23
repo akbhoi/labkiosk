@@ -23,6 +23,7 @@ import { escapeHtml, escapeJson, safeHttpUrl, escapeAttr } from "./escape";
 import { fnv1a } from "./ui_layout";
 import { GEO_DATA_PATH } from "./geo";
 import { DOCS_NAV, DOCS_PAGES, DocsPage } from "./docs_content.generated";
+import { GUIDE_PAGES, GuidePage } from "./guides_content.generated";
 import { LinkResolver, renderMarkdown } from "./markdown";
 import { ARM64_RELEASE_ISO_NAME, LATEST_CHECKSUM_URL, LATEST_ISO_URL, MajorDownload, RELEASES_URL, RELEASE_ISO_NAME, ReleaseNote, isoDebianRelease, isoFileName, releaseHighlights } from "./release_notes";
 import { SupportStatus } from "./releases";
@@ -248,6 +249,7 @@ ${FONT_LINKS}
       <a href="/pricing"${meta.activeNav === "pricing" ? ' class="active"' : ""}>Pricing</a>
       <a href="/download"${meta.activeNav === "download" ? ' class="active"' : ""}>Download</a>
       <a href="/docs"${meta.activeNav === "docs" ? ' class="active"' : ""}>Docs</a>
+      <a href="/guides"${meta.activeNav === "guides" ? ' class="active"' : ""}>Guides</a>
       <a href="/about"${meta.activeNav === "about" ? ' class="active"' : ""}>About</a>
       <a href="/contact"${meta.activeNav === "contact" ? ' class="active"' : ""}>Contact</a>
     </nav>
@@ -304,6 +306,10 @@ ${FONT_LINKS}
       <a href="/docs" data-action="close-drawer">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
         Documentation
+      </a>
+      <a href="/guides" data-action="close-drawer">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+        Guides
       </a>
       <a href="/#simulator" data-action="close-drawer">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><polyline points="8 21 16 21 12 17"/></svg>
@@ -625,6 +631,7 @@ ${FONT_LINKS}
           <li><a href="/pricing">Pricing</a></li>
           <li><a href="/download">Download ISO</a></li>
           <li><a href="/docs">Documentation</a></li>
+          <li><a href="/guides">Guides</a></li>
           <li><a href="${SOURCE_REPOSITORY_URL}" target="_blank" rel="noopener">Source code on GitHub</a></li>
           <li><a href="/#faq">FAQ</a></li>
           <li><a href="/about">About Us</a></li>
@@ -3525,6 +3532,149 @@ function docsDescription(page: DocsPage): string {
   return "Lab Kiosk documentation.";
 }
 
+/** Who writes the guides, as each one's byline and its Article structured data say. */
+export const GUIDE_AUTHOR = {
+  name: "Ashish Kumar Bhoi",
+  url: "https://www.akbhoi.com/",
+  github: "https://github.com/akbhoi"
+} as const;
+
+/** A guide's address: "/guides/<slug>". */
+export function guidePath(slug: string): string {
+  return `/guides/${slug}`;
+}
+
+/** The guide at a path, or null. "/guides" itself is the index, not a guide. */
+export function findGuidePage(path: string): GuidePage | null {
+  if (!path.startsWith("/guides/")) return null;
+  const slug = path.slice("/guides/".length);
+  return slug ? GUIDE_PAGES.find((page) => page.slug === slug) || null : null;
+}
+
+/** The index and every guide, for the sitemap and the indexing rules. */
+export const GUIDE_PATHS: readonly string[] = ["/guides", ...GUIDE_PAGES.map((page) => guidePath(page.slug))];
+
+/** Platform pages a guide may link to by their own address. */
+const GUIDE_SITE_LINKS: ReadonlySet<string> = new Set(["/", "/features", "/specs", "/hardware", "/pricing", "/download", "/docs", "/guides", "/about", "/contact", "/register"]);
+const GUIDES_BY_SLUG = new Map(GUIDE_PAGES.map((page) => [page.slug, page]));
+const GUIDES_SOURCE_URL = `${SOURCE_REPOSITORY_URL}/blob/main/guides`;
+
+/**
+ * Where a link in a guide leads: a wiki page's name is its /docs address, as
+ * in the documentation; another guide's slug is that guide; a platform page's
+ * own address is itself; an http(s) address is itself. Anything else is text.
+ */
+const resolveGuideLink: LinkResolver = (target) => {
+  if (target.startsWith("#") || target.startsWith("https://") || target.startsWith("http://")) return resolveDocsLink(target);
+  const hash = target.indexOf("#");
+  const name = hash < 0 ? target : target.slice(0, hash);
+  const fragment = hash < 0 ? "" : target.slice(hash);
+  if (GUIDE_SITE_LINKS.has(name)) return { href: name + fragment, external: false };
+  const guide = GUIDES_BY_SLUG.get(name);
+  if (guide) return { href: guidePath(guide.slug) + fragment, external: false };
+  const page = DOCS_BY_FILE.get(name.toLowerCase());
+  return page ? { href: docsPath(page.slug) + fragment, external: false } : null;
+};
+
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+/** "2026-12-23" as "23 December 2026". */
+export function guideDateText(date: string): string {
+  const [year, month, day] = date.split("-").map(Number);
+  return `${day} ${MONTHS[month - 1]} ${year}`;
+}
+
+function guideBylineHtml(page: GuidePage): string {
+  const updated =
+    page.updated !== page.published
+      ? ` · Updated <time datetime="${escapeAttr(page.updated)}">${escapeHtml(guideDateText(page.updated))}</time>`
+      : "";
+  return `
+        <p class="guide-byline">
+          By <a href="${escapeAttr(GUIDE_AUTHOR.url)}" rel="author">${escapeHtml(GUIDE_AUTHOR.name)}</a>
+          (<a href="${escapeAttr(GUIDE_AUTHOR.github)}" target="_blank" rel="noopener noreferrer">GitHub</a>)
+          · Published <time datetime="${escapeAttr(page.published)}">${escapeHtml(guideDateText(page.published))}</time>${updated}
+        </p>`;
+}
+
+/** schema.org Article for one guide, so search engines can name its author and dates. */
+function guideStructuredDataHtml(page: GuidePage, nonce: string, canonicalUrl: string | undefined): string {
+  const data = {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    headline: page.title,
+    description: page.description,
+    datePublished: page.published,
+    dateModified: page.updated,
+    author: { "@type": "Person", name: GUIDE_AUTHOR.name, url: GUIDE_AUTHOR.url, sameAs: [GUIDE_AUTHOR.github] },
+    publisher: { "@type": "Organization", name: OPERATOR_NAME, url: OPERATOR_URL },
+    ...(canonicalUrl ? { mainEntityOfPage: canonicalUrl } : {})
+  };
+  return `
+    <script type="application/ld+json" nonce="${escapeAttr(nonce)}">${escapeJson(data)}</script>`;
+}
+
+function guideMainHtml(page: GuidePage, nonce: string, canonicalUrl: string | undefined): string {
+  const { html } = renderMarkdown(page.markdown, resolveGuideLink);
+  // The byline goes under the title: the guide's first line is its heading.
+  const titleEnd = html.indexOf("</h1>");
+  const body = titleEnd < 0 ? guideBylineHtml(page) + html : html.slice(0, titleEnd + 5) + guideBylineHtml(page) + html.slice(titleEnd + 5);
+  return `
+    <section class="section-wrap guide-wrap">
+      <nav class="guide-crumbs" aria-label="Breadcrumb"><a href="/guides">Guides</a></nav>
+      <article class="docs-article docs-page guide-article">
+${body}
+      </article>
+      <p class="docs-source guide-article">
+        This guide is <a href="${escapeAttr(`${GUIDES_SOURCE_URL}/${page.file}`)}" target="_blank" rel="noopener noreferrer">guides/${escapeHtml(page.file)}</a> in the repository. Spotted a mistake? <a href="/contact">Tell us</a> or open an issue on GitHub.
+      </p>
+    </section>${guideStructuredDataHtml(page, nonce, canonicalUrl)}`;
+}
+
+function guidesIndexMainHtml(): string {
+  const items = GUIDE_PAGES.map(
+    (page) => `
+        <li class="guide-card">
+          <h2><a href="${escapeAttr(guidePath(page.slug))}">${escapeHtml(page.title)}</a></h2>
+          <p>${escapeHtml(page.description)}</p>
+          <p class="guide-card-meta"><time datetime="${escapeAttr(page.published)}">${escapeHtml(guideDateText(page.published))}</time> · ${escapeHtml(GUIDE_AUTHOR.name)}</p>
+        </li>`
+  ).join("");
+  return `
+    <section class="page-hero">
+      <h1 class="page-hero-title">Lab Kiosk <span>Guides</span></h1>
+      <p class="page-hero-desc">
+        Practical articles on running shared computers: reusing old hardware, locking browsers down, running exams and setting up rooms. Each one is written from how Lab Kiosk works, and most of it applies to any setup.
+      </p>
+    </section>
+
+    <section class="section-wrap guide-wrap" style="padding-top: 0;">
+      <ul class="guide-list">${items}
+      </ul>
+      <p class="docs-source guide-article">For step-by-step reference, see the <a href="/docs">documentation</a>.</p>
+    </section>`;
+}
+
+/** /guides: every guide, newest first. */
+export function renderGuidesIndexHtml(data: LandingOptions): string {
+  return renderPublicShell(data, {
+    title: "Guides - Lab Kiosk",
+    description: "Practical guides to running shared computers: old hardware as browser workstations, browser allowlists, exams in computer labs, network boot and firmware settings.",
+    activeNav: "guides",
+    mainHtml: guidesIndexMainHtml()
+  });
+}
+
+/** /guides/<slug>: one guide, rendered from guides/<slug>.md (src/markdown.ts). */
+export function renderGuideHtml(data: LandingOptions, page: GuidePage): string {
+  return renderPublicShell(data, {
+    title: `${page.title} - Lab Kiosk Guides`,
+    description: page.description,
+    activeNav: "guides",
+    mainHtml: guideMainHtml(page, data.nonce, data.canonicalUrl)
+  });
+}
+
 export function renderFeaturesHtml(data: LandingOptions): string {
   return renderPublicShell(data, {
     title: "Lab Kiosk OS - Features & Technical Capabilities",
@@ -3683,7 +3833,8 @@ function aboutMainHtml(contactEmail: string): string {
 
         <h2>What we publish</h2>
         <ul>
-          <li><a href="/docs">Documentation</a>: ${docsCount} guides covering installation, the admin console, the User Portal, remote control, security, troubleshooting and running the platform yourself.</li>
+          <li><a href="/docs">Documentation</a>: ${docsCount} pages covering installation, the admin console, the User Portal, remote control, security, troubleshooting and running the platform yourself.</li>
+          <li><a href="/guides">Guides</a>: articles on running shared computers, from reusing old hardware to running an exam in a computer lab, written by ${escapeHtml(GUIDE_AUTHOR.name)}.</li>
           <li><a href="/download">Releases</a>: each version of Lab Kiosk OS, with its checksum and a summary of what changed.</li>
           <li><a href="/features">Features</a> and <a href="/hardware">hardware other organizations run it on</a>.</li>
           <li><a href="/status">System status</a>: whether the console, workstation connections and email are working.</li>
@@ -4592,7 +4743,7 @@ ${BUSY_CSS}    .btn.is-loading::before { margin-inline-end: 0; }
     /* With About in the bar, the tagline beside the name is the first thing to go. */
     @media (max-width: 1240px) { .brand-title span { display: none; } }
     .brand-title { white-space: nowrap; }
-    @media (max-width: 1080px) {
+    @media (max-width: 1140px) {
       .nav-links { display: none; }
       .mobile-menu-btn { display: inline-flex; }
     }
@@ -4922,6 +5073,18 @@ ${BUSY_CSS}    .btn.is-loading::before { margin-inline-end: 0; }
     .docs-content { min-width: 0; }
     .docs-article { margin-bottom: 48px; scroll-margin-top: 90px; }
     .about-article { max-width: 760px; margin: 0 auto; }
+    .guide-wrap { max-width: 808px; margin: 0 auto; }
+    .guide-article { max-width: 760px; margin-left: auto; margin-right: auto; }
+    .guide-crumbs { max-width: 760px; margin: 0 auto 12px; font-size: 0.875rem; }
+    .guide-crumbs a { color: var(--accent-text); text-decoration: underline; text-underline-offset: 2px; }
+    .guide-byline { font-size: 0.875rem !important; color: var(--text-subtle) !important; margin: -6px 0 28px !important; }
+    .guide-list { list-style: none; max-width: 760px; margin: 0 auto 32px; display: grid; gap: 16px; }
+    .guide-card { background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px 24px; }
+    .guide-card h2 { font-size: 1.25rem; font-weight: 650; line-height: 1.35; margin-bottom: 8px; }
+    .guide-card h2 a { color: var(--text-main); }
+    .guide-card h2 a:hover { color: var(--accent-text); text-decoration: underline; }
+    .guide-card p { font-size: 0.9375rem; color: var(--text-muted); line-height: 1.6; }
+    .guide-card .guide-card-meta { font-size: 0.8125rem; color: var(--text-subtle); margin-top: 10px; }
     .about-article h2 { margin-top: 32px; }
     .docs-article h2 { font-size: 1.75rem; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 14px; color: var(--text-main); padding-bottom: 8px; border-bottom: 1px solid var(--border-subtle); }
     .docs-article h3 { font-size: 1.25rem; font-weight: 650; margin: 24px 0 10px; color: var(--text-main); }
