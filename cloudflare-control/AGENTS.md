@@ -29,6 +29,7 @@ cloudflare-control/
 │   ├── release_notes.ts                # GitHub releases and their AI-written summaries, for /download
 │   ├── markdown.ts                     # Markdown to escaped HTML, for /docs
 │   ├── docs_content.generated.ts       # wiki/ as a module (tools/build-docs.mjs; `pnpm run docs`)
+│   ├── guides_content.generated.ts     # guides/ (articles at /guides) as a module (tools/build-guides.mjs; `pnpm run guides`)
 │   ├── seo.ts                          # robots.txt, sitemap, ads.txt, the AdSense code and its pages, noindex outside public pages, Zaraz CSP
 │   ├── signup.ts                       # Registration and the contact form, each with an email code; Remote Control requests
 │   ├── geo.ts                          # Countries for registration: calling codes, states, postal and tax ID formats; one table for the server's checks and the form (/assets/geo-<hash>.json)
@@ -287,6 +288,10 @@ cloudflare-control/
   (`'strict-dynamic'`, frames and connections to `https:`), because AdSense supports no host
   allowlist; every other page keeps the nonce-only policy. The loader is AdSense's own snippet with
   the response's nonce added and nothing else changed; a test holds all of this.
+  Ads appear only in the positions `adUnitHtml` (`seo.ts`) draws, not by Auto ads: in-article (before a long
+  documentation page's third section) and end-of-page (after the docs article, Features, Specs, Hardware and
+  About), never on pages that end in buttons (home, Pricing, Download). Each unit's size per column width is fixed
+  in `SITE_CSS` so nothing moves when it loads, and a position with no `ADSENSE_SLOT_*` variable draws nothing.
 
 ### Rule 3: The Schema Has Two Homes
 

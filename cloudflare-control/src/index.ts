@@ -21,9 +21,12 @@ import {
   renderPricingHtml,
   renderDownloadHtml,
   renderDocsHtml,
+  renderGuideHtml,
+  renderGuidesIndexHtml,
   renderAboutHtml,
   renderContactHtml,
   findDocsPage,
+  findGuidePage,
   docsPath,
   siteStylesheet,
   SITE_STYLESHEET_PATH,
@@ -36,6 +39,7 @@ import {
   ZARAZ_LOADER_PATH,
   allowsAnalytics,
   allowsAds,
+  adSlots,
   canonicalUrlFor,
   faviconSvg,
   bimiSvg,
@@ -52,7 +56,7 @@ import {
 } from "./seo";
 
 /** The platform's own public pages: served on the platform's address, redirected to it from anywhere else. */
-const PLATFORM_PAGES: ReadonlySet<string> = new Set(["/features", "/specs", "/hardware", "/pricing", "/download", "/docs", "/wiki", "/about", "/contact"]);
+const PLATFORM_PAGES: ReadonlySet<string> = new Set(["/features", "/specs", "/hardware", "/pricing", "/download", "/docs", "/guides", "/wiki", "/about", "/contact"]);
 /** Pages people type or link with a trailing slash; anything else with one is left to answer for itself. */
 const SLASHLESS_PAGES: ReadonlySet<string> = new Set([...PLATFORM_PAGES, "/home", "/privacy", "/terms", "/content-policy", "/dpa", "/refunds", "/terms/bug-reports", "/admin", "/super"]);
 import { renderStatusPageHtml } from "./ui_status";
@@ -1667,7 +1671,9 @@ export default {
       path.length > 1 &&
       path.endsWith("/") &&
       (method === "GET" || method === "HEAD") &&
-      (SLASHLESS_PAGES.has(path.slice(0, -1)) || (path.startsWith("/docs/") && path.length > "/docs/".length))
+      (SLASHLESS_PAGES.has(path.slice(0, -1)) ||
+        (path.startsWith("/docs/") && path.length > "/docs/".length) ||
+        (path.startsWith("/guides/") && path.length > "/guides/".length))
     ) {
       const slashless = new URL(request.url);
       slashless.pathname = path.slice(0, -1);
@@ -1938,7 +1944,8 @@ export default {
       loginTurnstile,
       firebase: firebaseConfigProblem(env) ? null : firebaseConfig(env),
       // Not a form check, but every public page takes it the same way: whether it carries the AdSense code.
-      ads: allowsAds(request, url, env)
+      ads: allowsAds(request, url, env),
+      adSlots: adSlots(env)
     };
 
     // With SUPER_ADMIN_HOST set, the platform console and its API answer on that host only, so the
@@ -5553,7 +5560,7 @@ export default {
     // host (its subdomain or its own domain) has three paths, each with one job
     // (Rule 5g), and must not also serve Lab Kiosk's pricing and download pages
     // under the organization's name: send those to the platform.
-    if ((PLATFORM_PAGES.has(path) || path.startsWith("/docs/") || path.startsWith("/wiki/")) && (method === "GET" || method === "HEAD") && !isPlatformHost(request, env)) {
+    if ((PLATFORM_PAGES.has(path) || path.startsWith("/docs/") || path.startsWith("/guides/") || path.startsWith("/wiki/")) && (method === "GET" || method === "HEAD") && !isPlatformHost(request, env)) {
       const platform = new URL(path, siteOrigin(request, url, env));
       if (platform.origin !== url.origin) return Response.redirect(platform.toString(), 301);
     }
@@ -5581,6 +5588,21 @@ export default {
           },
           docsPage
         ),
+        { headers: htmlHeaders }
+      );
+    }
+
+    // The guides: articles from the repository's guides/ folder, under /guides.
+    if (path === "/guides") {
+      return new Response(
+        renderGuidesIndexHtml({ baseDomain, contactEmail: "contact@labkiosk.org", ...formChecks, canonicalUrl, nonce }),
+        { headers: htmlHeaders }
+      );
+    }
+    const guidePage = findGuidePage(path);
+    if (guidePage) {
+      return new Response(
+        renderGuideHtml({ baseDomain, contactEmail: "contact@labkiosk.org", ...formChecks, canonicalUrl, nonce }, guidePage),
         { headers: htmlHeaders }
       );
     }

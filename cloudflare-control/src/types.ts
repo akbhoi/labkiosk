@@ -390,6 +390,9 @@ export interface Env {
   RELEASES?: R2Bucket;
   /** Public read-only address of that bucket, e.g. `https://releases.labkiosk.org` (dashboard variable). */
   RELEASES_BASE_URL?: string;
+  /** AdSense display ad unit IDs (dashboard variables, optional): the in-article and end-of-page positions (src/seo.ts adSlots). */
+  ADSENSE_SLOT_IN_ARTICLE?: string;
+  ADSENSE_SLOT_END_OF_PAGE?: string;
   /** Fleet history: connections, disconnections and online counts per organization. */
   FLEET_METRICS?: AnalyticsEngineDataset;
   /** Coarse per-address throttle in front of sign-in, registration and enrolment. */
