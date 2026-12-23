@@ -28,7 +28,7 @@ import { LinkResolver, renderMarkdown } from "./markdown";
 import { ARM64_RELEASE_ISO_NAME, LATEST_CHECKSUM_URL, LATEST_ISO_URL, MajorDownload, RELEASES_URL, RELEASE_ISO_NAME, ReleaseNote, isoDebianRelease, isoFileName, releaseHighlights } from "./release_notes";
 import { SupportStatus } from "./releases";
 import { BUSY_CSS, BUSY_SCRIPT, FONT_LINKS, rootTokensCss, LEGACY_LANDING_ALIASES, PALETTE, THEME_TOGGLE_SCRIPT, themeHeadHtml } from "./ui_tokens";
-import { FAVICON_LINK_HTML, FAVICON_PATH, adsenseHeadHtml, canonicalLinkHtml } from "./seo";
+import { AdSlots, FAVICON_LINK_HTML, FAVICON_PATH, adUnitHtml, adsenseHeadHtml, canonicalLinkHtml } from "./seo";
 import { TURNSTILE_ORIGIN } from "./turnstile";
 import { FIREBASE_SDK_ORIGIN, FIREBASE_SDK_VERSION, FirebaseConfig } from "./phone_verify";
 import { ComponentStatus, Incident } from "./status";
@@ -133,6 +133,8 @@ export interface LandingOptions {
   gstPercent?: number;
   /** The page may show Google AdSense ads, so it carries the AdSense code (src/seo.ts allowsAds). */
   ads?: boolean;
+  /** The ad unit IDs for the positions a page may fill (src/seo.ts adSlots); used only where `ads` is set. */
+  adSlots?: AdSlots;
   /** On one organization's sign-in page: the single sign-on providers it offers (src/sso.ts). */
   sso?: { providers: ReadonlyArray<"google" | "microsoft">; tenantSlug: string };
 }
@@ -165,6 +167,21 @@ function ssoOptionsHtml(sso: LandingOptions["sso"]): string {
       `;
 }
 
+/** The ad slot shown at a position, or null where the page carries no AdSense code or the unit is not set up. */
+function adSlotFor(data: LandingOptions, position: "in-article" | "end-of-page"): string | null {
+  return data.ads ? data.adSlots?.[position] ?? null : null;
+}
+
+/** The end-of-page ad, after a reading page's content and before the footer. */
+function endOfPageAdHtml(data: LandingOptions, wanted: boolean): string {
+  const slot = wanted ? adSlotFor(data, "end-of-page") : null;
+  return slot
+    ? `
+    <section class="section-wrap ad-section">${adUnitHtml("end-of-page", slot, data.nonce)}
+    </section>`
+    : "";
+}
+
 function renderPublicShell(
   data: LandingOptions,
   meta: {
@@ -176,6 +193,8 @@ function renderPublicShell(
     authPage?: "login" | "register" | "organization";
     /** The page's own form carries a Turnstile slot (the contact page). */
     turnstile?: boolean;
+    /** A reading page with no buttons near its end: an ad may follow its content (src/seo.ts adUnitHtml). */
+    adAfterContent?: boolean;
   }
 ): string {
   const baseDomain = (data.baseDomain || "labkiosk.org").toLowerCase().replace(/^\./, "");
@@ -554,7 +573,7 @@ ${FONT_LINKS}
         </form>
       </div>
     </section>`
-          : meta.mainHtml
+          : meta.mainHtml + endOfPageAdHtml(data, meta.adAfterContent === true)
     }
   </main>
 
@@ -2916,7 +2935,8 @@ export function renderHardwareHtml(
     title: "Lab Kiosk OS - Hardware Organizations Run It On",
     description: `The computer models at least ${PUBLIC_MODEL_MIN_ORGANIZATIONS} organizations run Lab Kiosk on, counted from their workstations' own reports.`,
     activeNav: "specs",
-    mainHtml: hardwareMainHtml(models, computedAt, certified, resellers)
+    mainHtml: hardwareMainHtml(models, computedAt, certified, resellers),
+    adAfterContent: true
   });
 }
 
@@ -3471,8 +3491,24 @@ const resolveDocsLink: LinkResolver = (target) => {
   return null;
 };
 
-function docsMainHtml(page: DocsPage): string {
-  const { html, headings } = renderMarkdown(page.markdown, resolveDocsLink);
+/**
+ * A long page's in-article ad goes before its third section, so readers meet
+ * it after two sections of text and never beside the title or the sidebar.
+ */
+function withInArticleAd(html: string, sectionCount: number, slot: string | null, nonce: string): string {
+  if (!slot || sectionCount < 4) return html;
+  let at = -1;
+  for (let i = 0; i < 3; i++) {
+    at = html.indexOf("<h2", at + 1);
+    if (at < 0) return html;
+  }
+  return html.slice(0, at) + adUnitHtml("in-article", slot, nonce) + "\n" + html.slice(at);
+}
+
+function docsMainHtml(page: DocsPage, data: LandingOptions): string {
+  const { html: articleHtml, headings } = renderMarkdown(page.markdown, resolveDocsLink);
+  const html = withInArticleAd(articleHtml, headings.filter((h) => h.level === 2).length, adSlotFor(data, "in-article"), data.nonce);
+  const endSlot = adSlotFor(data, "end-of-page");
   const navHtml = DOCS_NAV.map(
     (group) => `
         <div class="docs-sidebar-section">
@@ -3513,7 +3549,7 @@ function docsMainHtml(page: DocsPage): string {
       <main class="docs-content">
         <article class="docs-article docs-page">
 ${html}
-        </article>
+        </article>${endSlot ? adUnitHtml("end-of-page", endSlot, data.nonce) : ""}
         <p class="docs-source">
           This page is <a href="${escapeAttr(`${DOCS_SOURCE_URL}/wiki/${page.file}`)}" target="_blank" rel="noopener noreferrer">wiki/${escapeHtml(page.file)}</a> in the repository.
         </p>
@@ -3680,7 +3716,8 @@ export function renderFeaturesHtml(data: LandingOptions): string {
     title: "Lab Kiosk OS - Features & Technical Capabilities",
     description: "Deep dive into Lab Kiosk capabilities: 100% RAM overlay, instant screen lock, interactive VNC remote control, managed Chromium policies, and granular staff delegation.",
     activeNav: "features",
-    mainHtml: featuresMainHtml()
+    mainHtml: featuresMainHtml(),
+    adAfterContent: true
   });
 }
 
@@ -3689,7 +3726,8 @@ export function renderSpecsHtml(data: LandingOptions): string {
     title: "Lab Kiosk OS - Hardware Specifications & System Requirements",
     description: "Technical specifications, hardware requirements, and edge architecture for Lab Kiosk OS and Cloudflare control plane.",
     activeNav: "specs",
-    mainHtml: specsMainHtml()
+    mainHtml: specsMainHtml(),
+    adAfterContent: true
   });
 }
 
@@ -3855,7 +3893,8 @@ export function renderAboutHtml(data: LandingOptions): string {
     title: "About Lab Kiosk",
     description: "Who builds and runs Lab Kiosk, why it exists, what we publish and how it is paid for: secure browser workstations for organizations, from Akbhoi Innovations.",
     activeNav: "about",
-    mainHtml: aboutMainHtml((data.contactEmail || "contact@labkiosk.org").toLowerCase())
+    mainHtml: aboutMainHtml((data.contactEmail || "contact@labkiosk.org").toLowerCase()),
+    adAfterContent: true
   });
 }
 
@@ -3886,7 +3925,7 @@ export function renderDocsHtml(data: LandingOptions, page: DocsPage): string {
     title: page.slug ? `${page.title} - Lab Kiosk Documentation` : "Lab Kiosk Documentation",
     description: docsDescription(page),
     activeNav: "docs",
-    mainHtml: docsMainHtml(page)
+    mainHtml: docsMainHtml(page, data)
   });
 }
 
@@ -5073,6 +5112,19 @@ ${BUSY_CSS}    .btn.is-loading::before { margin-inline-end: 0; }
     .docs-content { min-width: 0; }
     .docs-article { margin-bottom: 48px; scroll-margin-top: 90px; }
     .about-article { max-width: 760px; margin: 0 auto; }
+    /* Ads: each unit's size per screen width is fixed here, so its space is held before it loads (src/seo.ts adUnitHtml). */
+    .ad-section { padding-top: 0; }
+    /* Sized by the column the unit sits in, not the window: the documentation's column is narrower than the page. */
+    .ad-slot { margin: 32px auto; text-align: center; container-type: inline-size; }
+    .ad-label { font-size: 0.6875rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-subtle); margin-bottom: 6px; }
+    .ad-slot .adsbygoogle { margin: 0 auto; }
+    .ad-unit-end-of-page { width: 320px; height: 100px; }
+    @container (min-width: 480px) { .ad-unit-end-of-page { width: 468px; height: 60px; } }
+    @container (min-width: 740px) { .ad-unit-end-of-page { width: 728px; height: 90px; } }
+    .ad-unit-in-article { width: 300px; height: 250px; }
+    @container (min-width: 348px) { .ad-unit-in-article { width: 336px; height: 280px; } }
+    /* A unit Google could not fill is taken out, label and all. */
+    .ad-slot:has(ins.adsbygoogle[data-ad-status="unfilled"]) { display: none; }
     .guide-wrap { max-width: 808px; margin: 0 auto; }
     .guide-article { max-width: 760px; margin-left: auto; margin-right: auto; }
     .guide-crumbs { max-width: 760px; margin: 0 auto 12px; font-size: 0.875rem; }

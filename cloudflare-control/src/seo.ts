@@ -209,7 +209,7 @@ export function allowsAds(request: Request, url: URL, env: Env): boolean {
 
 /**
  * The AdSense account tag and the AdSense loader for a page that may show ads.
- * Placement is left to Auto ads, configured in AdSense.
+ * Where ads go is decided here, not by Auto ads: see adUnitHtml.
  */
 export function adsenseHeadHtml(nonce: string): string {
   return `  <meta name="google-adsense-account" content="ca-${ADSENSE_PUBLISHER_ID}">
@@ -247,4 +247,47 @@ export function sitemapXml(request: Request, url: URL, env: Env): string {
 ${entries}
 </urlset>
 `;
+}
+
+/**
+ * Where a page may show an ad, each a display ad unit created in AdSense
+ * (Ads -> By ad unit -> Display ads) whose ID is a dashboard variable:
+ *
+ *   in-article   ADSENSE_SLOT_IN_ARTICLE   inside a long documentation page
+ *   end-of-page  ADSENSE_SLOT_END_OF_PAGE  after the content of a reading page
+ *
+ * A position with no ID draws nothing, so nothing shows before the units exist.
+ */
+export type AdPosition = "in-article" | "end-of-page";
+export type AdSlots = Readonly<Record<AdPosition, string | null>>;
+
+const AD_SLOT_PATTERN = /^\d{6,16}$/;
+
+/** The ad unit IDs that are set and well formed. A malformed one is reported and left out. */
+export function adSlots(env: Env): AdSlots {
+  const read = (name: "ADSENSE_SLOT_IN_ARTICLE" | "ADSENSE_SLOT_END_OF_PAGE"): string | null => {
+    const value = (env[name] || "").trim();
+    if (!value) return null;
+    if (!AD_SLOT_PATTERN.test(value)) {
+      console.error(`[AdSense] ${name} is not an ad unit ID (digits only, as data-ad-slot in the unit's code); that position shows no ad.`);
+      return null;
+    }
+    return value;
+  };
+  return { "in-article": read("ADSENSE_SLOT_IN_ARTICLE"), "end-of-page": read("ADSENSE_SLOT_END_OF_PAGE") };
+}
+
+/**
+ * One ad unit: AdSense's responsive unit code, with its size per screen width
+ * fixed in the stylesheet (.ad-unit-*, Google's "exact ad unit size per screen
+ * width" modification) so the space is held before the ad loads and nothing
+ * on the page moves. Labelled "Advertisement", as Google's placement policy allows.
+ */
+export function adUnitHtml(position: AdPosition, slot: string, nonce: string): string {
+  return `
+      <aside class="ad-slot ad-slot-${position}" aria-label="Advertisement">
+        <p class="ad-label">Advertisement</p>
+        <ins class="adsbygoogle ad-unit-${position}" style="display:block" data-ad-client="ca-${ADSENSE_PUBLISHER_ID}" data-ad-slot="${escapeAttr(slot)}"></ins>
+        <script nonce="${escapeAttr(nonce)}">(adsbygoogle = window.adsbygoogle || []).push({});</script>
+      </aside>`;
 }

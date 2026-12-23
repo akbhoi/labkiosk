@@ -8898,6 +8898,52 @@ describe("Multi-Tenant Lab Kiosk SaaS Platform", () => {
     }
   });
 
+  test("Ads go only where we placed them, at a size held in advance, once their ad units are set", async () => {
+    const slotted = { ...seoEnv, ADSENSE_SLOT_IN_ARTICLE: "1234567890", ADSENSE_SLOT_END_OF_PAGE: "2345678901" };
+    const page = async (path: string, env: Env = slotted) =>
+      (await worker.fetch(new Request(`https://www.labkiosk.org${path}`, { headers: { host: "www.labkiosk.org" } }), env)).text();
+    const units = (html: string) => [...html.matchAll(/<ins class="adsbygoogle ad-unit-([a-z-]+)" style="display:block" data-ad-client="ca-pub-7222534809944092" data-ad-slot="(\d+)"><\/ins>/g)].map((m) => `${m[1]}:${m[2]}`);
+
+    // A long documentation page: one unit before its third section, one after the article, each with its push script carrying the nonce.
+    const docs = await page("/docs/kiosk-hardening");
+    assert.deepEqual(units(docs), ["in-article:1234567890", "end-of-page:2345678901"]);
+    const inArticle = docs.indexOf("ad-unit-in-article");
+    const h2s = [...docs.matchAll(/<h2[ >]/g)].map((m) => m.index!).filter((i) => i > docs.indexOf('<article class="docs-article docs-page">'));
+    assert.ok(h2s[1] < inArticle && inArticle < h2s[2], "the in-article unit sits between the second and third sections");
+    assert.ok(docs.indexOf("ad-unit-end-of-page") > docs.indexOf("</article>") && docs.indexOf("ad-unit-end-of-page") < docs.indexOf('class="docs-source"'));
+    assert.equal(docs.split('(adsbygoogle = window.adsbygoogle || []).push({});').length - 1, 2);
+    assert.doesNotMatch(docs, /<script(?![^>]*nonce=)[^>]*>/, "every script carries the nonce");
+    assert.equal(docs.split('<p class="ad-label">Advertisement</p>').length - 1, 2, "each unit is labelled");
+
+    // The product pages and About: one unit after the content.
+    for (const path of ["/features", "/specs", "/hardware", "/about"]) assert.deepEqual(units(await page(path)), ["end-of-page:2345678901"], path);
+    // Pages whose content ends in buttons, forms and organization hosts: none.
+    for (const path of ["/", "/pricing", "/download", "/contact", "/guides", "/privacy"]) assert.deepEqual(units(await page(path)), [], path);
+    const tenant = await (await worker.fetch(new Request("https://greenwood.labkiosk.org/home", { headers: { host: "greenwood.labkiosk.org" } }), slotted)).text();
+    assert.ok(!tenant.includes("adsbygoogle"));
+
+    // No unit IDs, or malformed ones: no unit and no empty box, only the loader.
+    assert.deepEqual(units(await page("/docs/kiosk-hardening", seoEnv)), []);
+    assert.ok(!(await page("/features", seoEnv)).includes('class="ad-slot'));
+    const errors = mock.method(console, "error", () => {});
+    try {
+      const bad = await page("/docs/kiosk-hardening", { ...seoEnv, ADSENSE_SLOT_IN_ARTICLE: "ca-pub-1", ADSENSE_SLOT_END_OF_PAGE: "12\"><script>" });
+      assert.deepEqual(units(bad), []);
+      assert.ok(errors.mock.calls.some((c) => String(c.arguments[0]).includes("ADSENSE_SLOT_IN_ARTICLE is not an ad unit ID")));
+    } finally {
+      errors.mock.restore();
+    }
+
+    // Each unit's size per column width is fixed in the stylesheet, so its space is held before the ad loads.
+    const css = await (await worker.fetch(new Request(`https://www.labkiosk.org${SITE_STYLESHEET_PATH}`), slotted)).text();
+    for (const rule of [
+      ".ad-unit-end-of-page { width: 320px; height: 100px; }",
+      "@container (min-width: 740px) { .ad-unit-end-of-page { width: 728px; height: 90px; } }",
+      ".ad-unit-in-article { width: 300px; height: 250px; }",
+      '.ad-slot:has(ins.adsbygoogle[data-ad-status="unfilled"]) { display: none; }'
+    ]) assert.ok(css.includes(rule), rule);
+  });
+
   test("The Privacy Policy discloses AdSense the way Google asks publishers to", async () => {
     const html = await (await onHost("www.labkiosk.org", "/privacy")).text();
     assert.ok(html.includes('<h2 id="advertising">'), "an Advertising section the cookie banner and About link to");

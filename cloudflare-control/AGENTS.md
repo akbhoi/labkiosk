@@ -288,6 +288,10 @@ cloudflare-control/
   (`'strict-dynamic'`, frames and connections to `https:`), because AdSense supports no host
   allowlist; every other page keeps the nonce-only policy. The loader is AdSense's own snippet with
   the response's nonce added and nothing else changed; a test holds all of this.
+  Ads appear only in the positions `adUnitHtml` (`seo.ts`) draws, not by Auto ads: in-article (before a long
+  documentation page's third section) and end-of-page (after the docs article, Features, Specs, Hardware and
+  About), never on pages that end in buttons (home, Pricing, Download). Each unit's size per column width is fixed
+  in `SITE_CSS` so nothing moves when it loads, and a position with no `ADSENSE_SLOT_*` variable draws nothing.
 
 ### Rule 3: The Schema Has Two Homes
 

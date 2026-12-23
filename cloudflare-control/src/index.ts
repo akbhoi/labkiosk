@@ -39,6 +39,7 @@ import {
   ZARAZ_LOADER_PATH,
   allowsAnalytics,
   allowsAds,
+  adSlots,
   canonicalUrlFor,
   faviconSvg,
   bimiSvg,
@@ -1943,7 +1944,8 @@ export default {
       loginTurnstile,
       firebase: firebaseConfigProblem(env) ? null : firebaseConfig(env),
       // Not a form check, but every public page takes it the same way: whether it carries the AdSense code.
-      ads: allowsAds(request, url, env)
+      ads: allowsAds(request, url, env),
+      adSlots: adSlots(env)
     };
 
     // With SUPER_ADMIN_HOST set, the platform console and its API answer on that host only, so the

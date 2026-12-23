@@ -33,6 +33,8 @@ There is no default super admin in a production path. Changing `SUPER_ADMIN_EMAI
 | `ISO_DOWNLOAD_URL` | a GitHub Releases asset URL | Target of `/download` and `/iso` |
 | `DEFAULT_HOMEPAGE` | `https://labkiosk.yourdomain.com` | Fallback for non-enrolled clients |
 | `GITHUB_ISSUES_REPO` | `owner/repo` | Repository automatic bug reports are filed in. Unset or malformed: the option stays unavailable. |
+| `ADSENSE_SLOT_IN_ARTICLE` | `1234567890` | AdSense display ad unit (responsive) shown before the third section of a long documentation page. Unset: no ad there. Not digits: logged, and no ad there. |
+| `ADSENSE_SLOT_END_OF_PAGE` | `2345678901` | AdSense display ad unit (responsive) shown after the content of the documentation, Features, Hardware, hardware models and About pages. Unset: no ad there. |
 | `ALLOW_LOCAL_DB` | `1` | **Tests and local dev only.** Permits the in-memory database when no D1 binding exists. |
 
 > **Never define a `vars` block in `wrangler.jsonc`.** Every `wrangler deploy` — including every CI run — overwrites whatever is configured in the Cloudflare dashboard. Manage production values in the dashboard or with `wrangler secret`; use `.dev.vars` locally.
