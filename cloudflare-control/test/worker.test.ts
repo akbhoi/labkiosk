@@ -8916,7 +8916,11 @@ describe("Multi-Tenant Lab Kiosk SaaS Platform", () => {
     assert.equal(docs.split('<p class="ad-label">Advertisement</p>').length - 1, 2, "each unit is labelled");
 
     // The product pages and About: one unit after the content.
-    for (const path of ["/features", "/specs", "/hardware", "/about"]) assert.deepEqual(units(await page(path)), ["end-of-page:2345678901"], path);
+    for (const path of ["/features", "/specs", "/about"]) assert.deepEqual(units(await page(path)), ["end-of-page:2345678901"], path);
+    // The hardware page carries one only once its table lists a model or a reseller; empty, it has nothing to read.
+    const hardware = await page("/hardware");
+    assert.ok(hardware.includes("No model is run by"), "the test database lists no model");
+    assert.deepEqual(units(hardware), [], "no ad under an empty table");
     // Pages whose content ends in buttons, forms and organization hosts: none.
     for (const path of ["/", "/pricing", "/download", "/contact", "/guides", "/privacy"]) assert.deepEqual(units(await page(path)), [], path);
     const tenant = await (await worker.fetch(new Request("https://greenwood.labkiosk.org/home", { headers: { host: "greenwood.labkiosk.org" } }), slotted)).text();
