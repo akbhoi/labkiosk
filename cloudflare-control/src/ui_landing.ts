@@ -2936,7 +2936,8 @@ export function renderHardwareHtml(
     description: `The computer models at least ${PUBLIC_MODEL_MIN_ORGANIZATIONS} organizations run Lab Kiosk on, counted from their workstations' own reports.`,
     activeNav: "specs",
     mainHtml: hardwareMainHtml(models, computedAt, certified, resellers),
-    adAfterContent: true
+    // An ad under an empty table is an ad on a page with nothing to read: none until it lists something.
+    adAfterContent: models.length > 0 || resellers.length > 0
   });
 }
 
